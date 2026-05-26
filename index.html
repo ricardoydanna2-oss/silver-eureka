@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rompecabezas Atardecer</title>
+    <style>
+        :root {
+            /* Tu enlace directo que ya funciona perfecto */
+            --imagen: url('https://i.postimg.cc/2jnmFJ4R/mazatlan-atardecer.jpg');
+        }
+
+        body {
+            background: #111;
+            color: #fff;
+            font-family: sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            user-select: none;
+        }
+
+        h2 { font-size: 1.3rem; margin-bottom: 5px; color: #ff7675; text-align: center; }
+        p { font-size: 0.9rem; color: #0fced6; margin-bottom: 20px; text-align: center; }
+
+        #tablero {
+            display: grid;
+            grid-template-columns: repeat(4, 75px);
+            grid-template-rows: repeat(4, 100px);
+            gap: 3px;
+            background: #222;
+            padding: 8px;
+            border-radius: 8px;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.6);
+        }
+
+        .pieza {
+            width: 75px;
+            height: 100px;
+            border: 1px solid rgba(255,255,255,0.1);
+            box-sizing: border-box;
+            background-image: var(--imagen);
+            background-size: 300px 400px;
+            transition: transform 0.1s, border-color 0.2s;
+        }
+
+        /* Estilo para resaltar la pieza que seleccionas */
+        .seleccionada {
+            border: 2px solid #0fced6;
+            transform: scale(0.95);
+            box-shadow: 0 0 8px #0fced6;
+        }
+
+        #mensaje {
+            margin-top: 20px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #4ecc71;
+            display: none;
+        }
+
+        button {
+            margin-top: 20px;
+            padding: 10px 20px;
+            background: #e94560;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            font-weight: bold;
+            font-size: 0.9rem;
+        }
+    </style>
+</head>
+<body>
+
+    <h2>Rompecabezas Marino</h2>
+    <p>Toca una pieza y luego otra para intercambiarlas.</p>
+
+    <div id="tablero"></div>
+    
+    <div id="mensaje">🎉 ¡Felicidades! Lo armaste correctamente.</div>
+    <button onclick="iniciarJuego()">Mezclar / Reiniciar</button>
+
+    <script>
+        const filas = 4;
+        const columnas = 4;
+        const anchoP = 75;
+        const altoP = 100;
+
+        const tablero = document.getElementById('tablero');
+        const mensaje = document.getElementById('mensaje');
+        
+        let primerPieza = null;
+        let ordenPiezas = [];
+
+        function iniciarJuego() {
+            tablero.innerHTML = '';
+            mensaje.style.display = 'none';
+            primerPieza = null;
+            ordenPiezas = [];
+
+            // Crear los índices del 0 al 15
+            for (let i = 0; i < filas * columnas; i++) {
+                ordenPiezas.push(i);
+            }
+
+            // Mezclar el orden de las piezas de forma aleatoria
+            do {
+                ordenPiezas.sort(() => Math.random() - 0.5);
+            } while (comprobarVictoria()); // Evita que empiece ya resuelto
+
+            // Renderizar las piezas mezcladas en el tablero
+            ordenPiezas.forEach((posicionOriginal, indiceActual) => {
+                const pieza = document.createElement('div');
+                pieceFormat(pieza, posicionOriginal, indiceActual);
+                
+                // Evento de toque para celular
+                pieza.addEventListener('click', tocarPieza);
+                
+                tablero.appendChild(pieza);
+            });
+        }
+
+        // Configura el corte de imagen de cada pieza
+        function pieceFormat(elemento, posOriginal, indActual) {
+            elemento.classList.add('pieza');
+            elemento.dataset.actual = indActual;
+            elemento.dataset.original = posOriginal;
+
+            // Calcular el corte de fondo según su posición de origen
+            const r = Math.floor(posOriginal / columnas);
+            const c = posOriginal % columnas;
+            elemento.style.backgroundPosition = `${-(c * anchoP)}px ${-(r * altoP)}px`;
+        }
+
+        // Lógica para seleccionar e intercambiar piezas al tocarlas
+        function tocarPieza() {
+            if (!primerPieza) {
+                // Selecciona la primera pieza
+                primerPieza = this;
+                primerPieza.classList.add('seleccionada');
+            } else {
+                // Si tocas la misma, la deseleccionas
+                if (primerPieza === this) {
+                    primerPieza.classList.remove('seleccionada');
+                    primerPieza = null;
+                    return;
+                }
+
+                // Intercambiar los datos de posición original y de fondo entre ambas piezas
+                const fondoTemporal = this.style.backgroundPosition;
+                const originalTemporal = this.dataset.original;
+
+                this.style.backgroundPosition = primerPieza.style.backgroundPosition;
+                this.dataset.original = primerPieza.dataset.original;
+
+                primerPieza.style.backgroundPosition = fondoTemporal;
+                primerPieza.dataset.original = originalTemporal;
+
+                // Limpiar la selección
+                primerPieza.classList.remove('seleccionada');
+                primerPieza = null;
+
+                // Validar si el rompecabezas ya se completó
+                if (comprobarVictoria()) {
+                    mensaje.style.display = 'block';
+                }
+            }
+        }
+
+        // Compara si la posición actual de cada cuadro coincide con su corte original
+        function comprobarVictoria() {
+            const piezas = document.querySelectorAll('.pieza');
+            if (piezas.length === 0) return false;
+            
+            for (let pieza of piezas) {
+                if (pieza.dataset.actual !== pieza.dataset.original) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        // Arrancar al cargar la página
+        window.onload = iniciarJuego;
+    </script>
+</body>
+</html>
